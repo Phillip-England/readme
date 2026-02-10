@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -146,7 +147,7 @@ func renderMetaHTML(metaMap map[string]any) string {
 
 func main() {
 	filePath := flag.String("file", "README.md", "Path to README.md")
-	addr := flag.String("addr", ":8080", "Address to listen on (e.g. :8080 or 127.0.0.1:8080)")
+	addr := flag.String("addr", ":0", "Address to listen on (e.g. :0, :8080, or 127.0.0.1:8080)")
 	flag.Parse()
 
 	absPath, err := filepath.Abs(*filePath)
@@ -214,10 +215,16 @@ func main() {
 		_, _ = w.Write(htmlBytes)
 	})
 
-	url := buildURL(*addr)
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		log.Fatalf("listen: %v", err)
+	}
+	url := buildURL(listener.Addr().String())
 	fmt.Printf("Serving %s at %s\n", absPath, url)
 	go openBrowser(url)
-	log.Fatal(http.ListenAndServe(*addr, nil))
+
+	server := &http.Server{Handler: nil}
+	log.Fatal(server.Serve(listener))
 }
 
 func buildURL(addr string) string {
